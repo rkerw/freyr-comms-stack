@@ -27,6 +27,7 @@ static void router_task(void * p1, void * p2, void * p3) {
 K_THREAD_DEFINE(p_router_thread, 256,
                 router_task, NULL, NULL, NULL,
                 0, 0, K_TICKS_FOREVER);
+
 typedef struct {
 	char name[CSP_IFLIST_NAME_MAX + 1];
 	csp_usart_callback_t rx_callback;
