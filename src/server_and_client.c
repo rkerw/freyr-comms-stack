@@ -37,7 +37,7 @@ static void router_task(void * p1, void * p2, void * p3) {
 static uint8_t server_address = 255;
 
 /* test mode, used for verifying that host & client can exchange packets over the loopback interface */
-static bool test_mode = true;
+static bool test_mode = false;
 static unsigned int server_received = 0;
 static unsigned int run_duration_in_sec = 3;
 
@@ -61,6 +61,8 @@ static void server_task(void * p1, void * p2, void * p3) {
 	/* Wait for connections and then process packets on the connection */
 	while (1) {
 
+		k_sleep(K_USEC(10000));
+
 		/* Wait for a new connection, 10000 mS timeout */
 		csp_conn_t *conn;
 		if ((conn = csp_accept(&sock, 10000)) == NULL) {
@@ -74,7 +76,7 @@ static void server_task(void * p1, void * p2, void * p3) {
 			switch (csp_conn_dport(conn)) {
 			case MY_SERVER_PORT:
 				/* Process packet here */
-				LOG_INF("Packet received on MY_SERVER_PORT: %s\n", (char *) packet->data);
+				LOG_INF("Packet received on MY_SERVER_PORT: %s", (char *) packet->data);
 				csp_buffer_free(packet);
 				++server_received;
 				break;
@@ -107,21 +109,21 @@ static void client_task(void * p1, void * p2, void * p3) {
 	while (1) {
 
 		//usleep(test_mode ? 200000 : 1000000);
-		k_sleep(K_USEC(200000));
+		k_sleep(K_USEC(2000000));
 
 		/* Send ping to server, timeout 1000 mS, ping size 100 bytes */
-		int result = csp_ping(server_address, 1000, 100, CSP_O_NONE);
-		LOG_INF("Ping address: %u, result %d [mS]\n", server_address, result);
+		int result = csp_ping(server_address, 10000, 100, CSP_O_NONE);
+		LOG_INF("Ping address: %u, result %d [mS]", server_address, result);
         (void) result;
 
 		/* Send reboot request to server, the server has no actual implementation of csp_sys_reboot() and fails to reboot */
 		csp_reboot(server_address);
-		LOG_INF("reboot system request sent to address: %u\n", server_address);
+		//LOG_INF("reboot system request sent to address: %u", server_address);
 
 		/* Send data packet (string) to server */
 
 		/* 1. Connect to host on 'server_address', port MY_SERVER_PORT with regular UDP-like protocol and 1000 ms timeout */
-		csp_conn_t * conn = csp_connect(CSP_PRIO_NORM, server_address, MY_SERVER_PORT, 1000, CSP_O_NONE);
+		csp_conn_t * conn = csp_connect(CSP_PRIO_NORM, server_address, MY_SERVER_PORT, 10000, CSP_O_NONE);
 		if (conn == NULL) {
 			/* Connect failed */
 			LOG_INF("Connection failed");
@@ -184,31 +186,40 @@ K_THREAD_DEFINE(p_router_thread, 2048,
 /* main - initialization of CSP and start of server/client tasks */
 int main(int argc, char * argv[]) {
 
+	LOG_INF("starting main");
+
     uint8_t address = 0;
     int opt;
     while ((opt = getopt(argc, argv, "v:tT:h")) != -1) {
         switch (opt) {
             case 'a':
+            	LOG_INF("case a");
                 address = atoi(optarg);
                 break;
             case 'r':
+            	LOG_INF("case r");
                 server_address = atoi(optarg);
                 break;
 			case 'v':
+				LOG_INF("case v");
 				csp_conf.version = atoi(optarg);
 				break;
             case 't':
+            	LOG_INF("case t");
                 test_mode = true;
                 break;
             case 'T':
+            	LOG_INF("case T");
                 test_mode = true;
                 run_duration_in_sec = atoi(optarg);
                 break;
             case 'h':
+            	LOG_INF("case h");
 				print_usage();
 				exit(0);
                 break;
             default:
+            	LOG_INF("case default");
 				print_usage();
                 exit(1);
                 break;
@@ -244,16 +255,16 @@ int main(int argc, char * argv[]) {
 
     /* Wait for execution to end (ctrl+c) */
     while(1) {
-    	k_sleep(K_USEC(3000));
+    	k_sleep(K_USEC(10000));
         //sleep(run_duration_in_sec);
 
         if (test_mode) {
             /* Test mode is intended for checking that host & client can exchange packets over loopback */
             if (server_received < 5) {
-                LOG_INF("Server received %u packets\n", server_received);
+                LOG_INF("Serlolver received %u packets", server_received);
                 exit(1);
             }
-            LOG_INF("Server received %u packets\n", server_received);
+            LOG_INF("Serlolver received %u packets", server_received);
             exit(0);
         }
     }
