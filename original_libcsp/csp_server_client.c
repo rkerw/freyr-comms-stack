@@ -16,20 +16,6 @@
 
 LOG_MODULE_REGISTER(csp_server_client);
 
-
-K_THREAD_DEFINE(p_server_thread, 1024,
-				server_task, NULL, NULL, NULL,
-				0, 0, K_TICKS_FOREVER);
-
-K_THREAD_DEFINE(p_client_thread, 1024,
-				client_task, NULL, NULL, NULL,
-				0, 0, K_TICKS_FOREVER);
-
-K_THREAD_DEFINE(p_router_thread, 256,
-				router_task, NULL, NULL, NULL,
-				0, 0, K_TICKS_FOREVER);
-
-
 /* Server port, the port the server listens on for incoming connections from the client. */
 #define MY_SERVER_PORT		10
 
@@ -42,12 +28,11 @@ static unsigned int server_received = 0;
 static unsigned int run_duration_in_sec = 3;
 
 /* Server task - handles requests from clients */
-static void server_task(void * p1, void * p2, void * p3) {
-	ARG_UNUSED(p1);
-	ARG_UNUSED(p2);
-	ARG_UNUSED(p3);
+static void * server(void * param) {
 
-	LOG_INF("Server task started");
+	(void)param;
+
+	LOG_INF("Server task started\n");
 
 	/* Create socket with no specific socket options, e.g. accepts CRC32, HMAC, etc. if enabled during compilation */
 	csp_socket_t sock = {0};
@@ -91,32 +76,32 @@ static void server_task(void * p1, void * p2, void * p3) {
 
 	}
 
+	return NULL;
+
 }
 /* End of server task */
 
 /* Client task sending requests to server task */
-static void client_task(void * p1, void * p2, void * p3) {
-	ARG_UNUSED(p1);
-	ARG_UNUSED(p2);
-	ARG_UNUSED(p3);
+static void * client(void * param) {
 
-	LOG_INF("Client task started");
+	(void)param;
+
+	csp_print("Client task started\n");
 
 	unsigned int count = 'A';
 
 	while (1) {
 
-		//usleep(test_mode ? 200000 : 1000000);
-		k_sleep(K_USEC(200000));
+		usleep(test_mode ? 200000 : 1000000);
 
 		/* Send ping to server, timeout 1000 mS, ping size 100 bytes */
 		int result = csp_ping(server_address, 1000, 100, CSP_O_NONE);
-		LOG_INF("Ping address: %u, result %d [mS]\n", server_address, result);
+		csp_print("Ping address: %u, result %d [mS]\n", server_address, result);
         (void) result;
 
 		/* Send reboot request to server, the server has no actual implementation of csp_sys_reboot() and fails to reboot */
 		csp_reboot(server_address);
-		LOG_INF("reboot system request sent to address: %u\n", server_address);
+		csp_print("reboot system request sent to address: %u\n", server_address);
 
 		/* Send data packet (string) to server */
 
@@ -124,14 +109,14 @@ static void client_task(void * p1, void * p2, void * p3) {
 		csp_conn_t * conn = csp_connect(CSP_PRIO_NORM, server_address, MY_SERVER_PORT, 1000, CSP_O_NONE);
 		if (conn == NULL) {
 			/* Connect failed */
-			LOG_INF("Connection failed");
-			return;
+			csp_print("Connection failed\n");
+			return NULL;
 		}
 
 		/* 2. Get packet buffer for message/data */
 		csp_packet_t * packet = csp_buffer_get(0);
 		if (packet == NULL) {
-			LOG_INF("Failed to get buffer");
+			csp_print("Failed to get buffer\n");
 			csp_close(conn);
 		}
 
@@ -151,12 +136,13 @@ static void client_task(void * p1, void * p2, void * p3) {
 		csp_close(conn);
 	}
 
+	return NULL;
 }
 /* End of client task */
 
 static void print_usage(void)
 {
-	LOG_INF("Usage:\n"
+	csp_print("Usage:\n"
 			  " -v <version>     set protocol version\n"
 			  " -t               enable test mode\n"
 			  " -T <duration>    enable test mode with running time in seconds\n"
@@ -197,13 +183,13 @@ int main(int argc, char * argv[]) {
         }
     }
 
-    LOG_INF("Initialising CSP");
+    csp_print("Initialising CSP");
 
     /* Init CSP */
     csp_init();
 
     /* Start router */
-	k_thread_start(p_router_thread);
+    router_start();
 
     /* Add interface(s) */
     csp_iface_t * default_iface = NULL;
@@ -212,17 +198,17 @@ int main(int argc, char * argv[]) {
         server_address = address;
     }
 
-    LOG_INF("Connection table\r\n");
+    csp_print("Connection table\r\n");
     csp_conn_print_table();
 
-    LOG_INF("Interfaces\r\n");
+    csp_print("Interfaces\r\n");
     csp_iflist_print();
 
     /* Start server thread */
-	k_thread_start(p_server_thread);
+    csp_pthread_create(server);
 
     /* Start client thread */
-	k_thread_start(p_client_thread);
+    csp_pthread_create(client);
 
     /* Wait for execution to end (ctrl+c) */
     while(1) {
@@ -231,10 +217,10 @@ int main(int argc, char * argv[]) {
         if (test_mode) {
             /* Test mode is intended for checking that host & client can exchange packets over loopback */
             if (server_received < 5) {
-                LOG_INF("Server received %u packets\n", server_received);
+                csp_print("Server received %u packets\n", server_received);
                 exit(1);
             }
-            LOG_INF("Server received %u packets\n", server_received);
+            csp_print("Server received %u packets\n", server_received);
             exit(0);
         }
     }
