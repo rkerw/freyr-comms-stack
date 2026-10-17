@@ -37,7 +37,7 @@ static void router_task(void * p1, void * p2, void * p3) {
 static uint8_t server_address = 255;
 
 /* test mode, used for verifying that host & client can exchange packets over the loopback interface */
-static bool test_mode = false;
+static bool test_mode = true;
 static unsigned int server_received = 0;
 static unsigned int run_duration_in_sec = 3;
 
@@ -166,15 +166,15 @@ static void print_usage(void)
 
 
 
-K_THREAD_DEFINE(p_server_thread, 1024,
+K_THREAD_DEFINE(p_server_thread, 2048,
 				server_task, NULL, NULL, NULL,
 				0, 0, K_TICKS_FOREVER);
 
-K_THREAD_DEFINE(p_client_thread, 1024,
+K_THREAD_DEFINE(p_client_thread, 2048,
 				client_task, NULL, NULL, NULL,
 				0, 0, K_TICKS_FOREVER);
 
-K_THREAD_DEFINE(p_router_thread, 256,
+K_THREAD_DEFINE(p_router_thread, 2048,
 				router_task, NULL, NULL, NULL,
 				0, 0, K_TICKS_FOREVER);
 
