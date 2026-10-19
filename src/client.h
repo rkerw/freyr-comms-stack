@@ -1,8 +1,3 @@
-//
-// Created by rkerwi on 16-Oct-26.
-//
+#pragma once
 
-#ifndef FREYR_COMMS_STACK_CLIENT_H
-#define FREYR_COMMS_STACK_CLIENT_H
-
-#endif //FREYR_COMMS_STACK_CLIENT_H
+static void client_task(void * p1, void * p2, void * p3);
