@@ -17,12 +17,14 @@
 
 LOG_MODULE_REGISTER(client);
 
-static void client_task(void * p1, void * p2, void * p3) {
+void client_task(void * p1, void * p2, void * p3) {
     ARG_UNUSED(p1);
     ARG_UNUSED(p2);
     ARG_UNUSED(p3);
 
     LOG_INF("Client task started");
+
+    static uint8_t server_address = 0;  // Where to define this?
 
     unsigned int count = 'A';  // Counts up using ascii characters
 

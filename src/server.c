@@ -17,7 +17,7 @@
 LOG_MODULE_REGISTER(server);
 
 
-static void server_task(void * p1, void * p2, void * p3) {
+void server_task(void * p1, void * p2, void * p3) {
     ARG_UNUSED(p1);
     ARG_UNUSED(p2);
     ARG_UNUSED(p3);
