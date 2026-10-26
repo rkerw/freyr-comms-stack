@@ -25,7 +25,7 @@ void server_task(void * p1, void * p2, void * p3) {
     LOG_INF("Server task started");
 
     // Add interface
-    const char * kiss_device = DEVICE_DT_NAME(DT_ALIAS(loopback_uart2));
+    const char * kiss_device = DEVICE_DT_NAME(DT_ALIAS(loopback_uart));
 
     csp_iface_t * server_iface = NULL;
     csp_usart_conf_t conf = {
@@ -40,7 +40,7 @@ void server_task(void * p1, void * p2, void * p3) {
         LOG_INF("Failed to add KISS interface [%s], error: %d\n", kiss_device, error);
         //exit(1);
     }
-    //server_iface->is_default = 1;
+    server_iface->is_default = 1;
 
     LOG_INF("Interface registered: %s, address: %u", server_iface->name, server_iface->addr);
 

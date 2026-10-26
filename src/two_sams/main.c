@@ -74,7 +74,7 @@ int main(int argc, char * argv[]) {
 	k_thread_start(p_server_thread);
 
     /* Start client thread */
-	k_thread_start(p_client_thread);
+	//k_thread_start(p_client_thread);
 
     return 0;
 }

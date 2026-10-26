@@ -35,12 +35,12 @@ void client_task(void * p1, void * p2, void * p3) {
         .stopbits = 1,
         .paritysetting = 0,
     };
-    int error = csp_usart_open_and_add_kiss_interface(&conf, "UART_CLIENT", MY_SERVER_ADDRESS, &client_iface);
+    int error = csp_usart_open_and_add_kiss_interface(&conf, "UART_CLIENT", MY_CLIENT_ADDRESS, &client_iface);
     if (error != CSP_ERR_NONE || client_iface == NULL) {
         LOG_INF("Failed to add KISS interface [%s], error: %d\n", kiss_device, error);
         //exit(1);
     }
-    //client_iface->is_default = 1;
+    client_iface->is_default = 1;
 
     LOG_INF("Interface registered: %s, address: %u", client_iface->name, client_iface->addr);
 
