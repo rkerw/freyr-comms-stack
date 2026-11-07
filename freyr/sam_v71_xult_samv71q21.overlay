@@ -4,14 +4,14 @@
 	aliases {
 		usart0rowan = &usart0;
 		usart1rowan = &usart1;
-		transmitter = &uart2;
+		myuart2 = &uart2;
 		receiver = &uart4;
 	};
 };
 
 
 &pinctrl {
-	transmitter_default: transmitter_default {
+	uart2_default: uart2_default {
 		group1 {
 			pinmux = <PD25C_UART2_RXD>,
 					 <PD26C_UART2_TXD>;
@@ -35,9 +35,9 @@
 
 &uart2 {
 	status = "okay";
-	current-speed = <500000>;
+	current-speed = <115200>;
 
-	pinctrl-0 = <&transmitter_default>;
+	pinctrl-0 = <&uart2_default>;
 	pinctrl-names = "default";
 };
 
