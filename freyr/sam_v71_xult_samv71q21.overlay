@@ -4,8 +4,8 @@
 	aliases {
 		usart0rowan = &usart0;
 		usart1rowan = &usart1;
-		myuart2 = &uart2;
-		receiver = &uart4;
+		uart2chirag = &uart2;
+		uart4chirag = &uart4;
 	};
 };
 
@@ -31,6 +31,13 @@
 					 <PB4D_USART1_TXD>;
 		};
 	};
+
+	uart4_default: uart4_default {
+		group1 {
+			pinmux = <PD19C_UART4_TXD>,
+					<PD18C_UART4_RXD>;
+		};
+	};
 };
 
 &uart2 {
@@ -43,7 +50,7 @@
 
 &uart4 {
 	status = "okay";
-	current-speed = <500000>;
+	current-speed = <115200>;
 
 	pinctrl-0 = <&uart4_default>;
 	pinctrl-names = "default";
