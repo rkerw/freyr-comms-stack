@@ -46,7 +46,7 @@ void server_task(void * p1, void * p2, void * p3) {
 
 
     /* Create socket with no specific socket options, e.g. accepts CRC32, HMAC, etc. if enabled during compilation */
-    csp_socket_t sock = {0};
+    csp_socket_t sock;// = {0};
 
     /* Bind socket to all ports, e.g. all incoming connections will be handled here */
     csp_bind(&sock, CSP_ANY);

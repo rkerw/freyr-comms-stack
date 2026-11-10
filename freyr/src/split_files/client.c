@@ -66,7 +66,7 @@ void client_task(void * p1, void * p2, void * p3) {
         }
 
         /* 2. Get packet buffer for message/data */
-        csp_packet_t * packet = csp_buffer_get(0);
+        csp_packet_t * packet = csp_buffer_get(100);
         if (packet == NULL) {
             LOG_INF("Failed to get buffer");
             csp_close(conn);

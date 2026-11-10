@@ -19,6 +19,10 @@
 
 LOG_MODULE_REGISTER(main);
 
+// Clean initialization storage variables at top of C block
+unsigned int server_received = 0;
+unsigned int run_duration_in_sec = 3; 
+
 static void router_task(void * p1, void * p2, void * p3) {
 
 	ARG_UNUSED(p1);
@@ -28,6 +32,8 @@ static void router_task(void * p1, void * p2, void * p3) {
 	/* Here there be routing */
 	while (1) {
 		csp_route_work();
+		/* FIX: Yield execution back to the OS so client/server tasks can run */
+		k_msleep(1); 
 	}
 }
 
