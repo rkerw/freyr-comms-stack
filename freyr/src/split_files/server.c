@@ -25,7 +25,7 @@ void server_task(void * p1, void * p2, void * p3) {
     LOG_INF("Server task started");
 
     // Add interface
-    const char * kiss_device = DEVICE_DT_NAME(DT_ALIAS(uart2chirag));
+    const char * kiss_device = DEVICE_DT_NAME(DT_ALIAS(usart0rowan));
 
     csp_iface_t * server_iface = NULL;
     csp_usart_conf_t conf = {
@@ -37,8 +37,8 @@ void server_task(void * p1, void * p2, void * p3) {
     };
     int error = csp_usart_open_and_add_kiss_interface(&conf, "UART_SERVER", MY_SERVER_ADDRESS, &server_iface);
     if (error != CSP_ERR_NONE || server_iface == NULL) {
-        LOG_INF("Failed to add KISS interface [%s], error: %d\n", kiss_device, error);
-        //exit(1);
+        LOG_ERR("Failed to add KISS interface [%s], error: %d", kiss_device, error);
+        return;
     }
     server_iface->is_default = 1;
 
@@ -46,13 +46,15 @@ void server_task(void * p1, void * p2, void * p3) {
 
 
     /* Create socket with no specific socket options, e.g. accepts CRC32, HMAC, etc. if enabled during compilation */
-    csp_socket_t sock;// = {0};
+    csp_socket_t sock = {0};
 
     /* Bind socket to all ports, e.g. all incoming connections will be handled here */
     csp_bind(&sock, CSP_ANY);
 
     /* Create a backlog of 10 connections, i.e. up to 10 new connections can be queued */
     csp_listen(&sock, 10);
+    LOG_INF("CSP server listening on all ports at address %u via %s",
+            (unsigned int)server_iface->addr, server_iface->name);
 
     /* Wait for connections and then process packets on the connection */
     while (1) {
@@ -62,13 +64,18 @@ void server_task(void * p1, void * p2, void * p3) {
         /* Wait for a new connection, 10000 mS timeout */
         csp_conn_t *conn;
         if ((conn = csp_accept(&sock, 10000)) == NULL) {
-            /* timeout */
+            LOG_INF("No CSP connection accepted (accept timed out)");
             continue;
         }
 
-        /* Read packets on connection, timeout is 100 mS */
+        LOG_INF("Accepted CSP connection: src=%u sport=%u dport=%u",
+                (unsigned int)csp_conn_src(conn),
+                (unsigned int)csp_conn_sport(conn),
+                (unsigned int)csp_conn_dport(conn));
+
+        /* Read packets on connection, timeout is 250 ms */
         csp_packet_t *packet;
-        while ((packet = csp_read(conn, 50)) != NULL) {
+        while ((packet = csp_read(conn, 250)) != NULL) {
             switch (csp_conn_dport(conn)) {
                 case MY_SERVER_PORT:
                     /* Process packet here */
@@ -77,8 +84,20 @@ void server_task(void * p1, void * p2, void * p3) {
                     ++server_received;
                     break;
 
+                case CSP_PING:
+                    LOG_INF("CSP PING received: src=%u sport=%u",
+                            (unsigned int)csp_conn_src(conn),
+                            (unsigned int)csp_conn_sport(conn));
+                    csp_service_handler(packet);
+                    LOG_INF("CSP PING passed to service handler");
+                    break;
+
                 default:
                     /* This example exposes management services; see doc/security.md. */
+                    LOG_INF("Handling CSP service packet: src=%u sport=%u dport=%u",
+                            (unsigned int)csp_conn_src(conn),
+                            (unsigned int)csp_conn_sport(conn),
+                            (unsigned int)csp_conn_dport(conn));
                     csp_service_handler(packet);
                     break;
             }
