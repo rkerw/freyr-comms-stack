@@ -2,6 +2,7 @@
 
 import libcsp_py3 as csp
 import threading
+import time
 
 
 
@@ -50,7 +51,9 @@ def server_task():
     # Wait for connections and then process packets on the connection
     while True:
 
-        conn = csp.accept(sock, 10000)
+        time.sleep(5)
+
+        conn = csp.accept(sock, 1000)
         if not conn:
             print("Failed to accept connection in time")
             continue
@@ -65,13 +68,16 @@ def server_task():
                     print(csp.packet_get_data(packet).decode('utf-8'))
                 case _:
                     print("Received packet on unknown port")
+                    csp.service_handler(packet)
                     print(csp.packet_get_data(packet).decode('utf-8'))
-
-        # Free packet buffer
-        csp.buffer_free(packet)
+            packet = csp.read(conn, 100)
+            if not packet:
+                print("No more packets to read from connection")
 
         # Close the connection
         csp.close(conn) 
+
+        time.sleep(2)
 
 
 def main():
