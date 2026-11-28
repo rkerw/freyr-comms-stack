@@ -25,7 +25,7 @@ void client_task(void * p1, void * p2, void * p3) {
     LOG_INF("Client task started");
 
     // Add interface
-    const char * kiss_device = DEVICE_DT_NAME(DT_ALIAS(uart4chirag));
+    const char * kiss_device = DEVICE_DT_NAME(DT_ALIAS(usart0rowan));
 
     csp_iface_t * client_iface = NULL;
     csp_usart_conf_t conf = {
@@ -66,10 +66,11 @@ void client_task(void * p1, void * p2, void * p3) {
         }
 
         /* 2. Get packet buffer for message/data */
-        csp_packet_t * packet = csp_buffer_get(100);
+        csp_packet_t * packet = csp_buffer_get(0);
         if (packet == NULL) {
             LOG_INF("Failed to get buffer");
             csp_close(conn);
+            continue;
         }
 
         /* 3. Copy data to packet */
@@ -82,6 +83,7 @@ void client_task(void * p1, void * p2, void * p3) {
         packet->length = (strlen((char *) packet->data) + 1); /* include the 0 termination */
 
         /* 5. Send packet */
+        LOG_INF("Message sent: %s", (char *)packet->data);
         csp_send(conn, packet);
 
         /* 6. Close connection */
