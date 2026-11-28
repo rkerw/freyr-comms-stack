@@ -1,5 +1,7 @@
 # Rewriting of the libCSP GS client code in Python
 
+import time
+
 import libcsp_py3 as csp
 import threading
 
@@ -34,21 +36,24 @@ def client_task():
 
     counter = 'A'
 
+    time.sleep(5)
+
     # Wait for connections and then process packets on the connection
     while True:
 
+        time.sleep(2)
+
         # Ping the server (node, timeout, size, conn_options)
-        try:
-            result = csp.ping(MY_SERVER_ADDRESS, 1000, 100, csp.CSP_O_NONE)
-            if result:
-                print(result)
-        except csp.Error as e:
-            print(e)
-            continue
+        # try:
+        #     result = csp.ping(MY_SERVER_ADDRESS, 1000, 100, csp.CSP_O_NONE)
+        #     if result:
+        #         print(result)
+        # except csp.Error as e:
+        #     print(e)
+        #     pass
 
         # Establish connection to server (prio, dest, dport, timeout, opts)
         conn = csp.connect(csp.CSP_PRIO_NORM, MY_SERVER_ADDRESS, MY_SERVER_PORT, 1000, csp.CSP_O_NONE)
-        print(conn)
         if not conn:
             print("Failed to connect to server")
             continue
@@ -63,10 +68,13 @@ def client_task():
             csp.close(conn)
             continue
         csp.packet_set_data(packet, data)  # Packet length is set internally
-        counter = chr(ord(counter) + 1)  # Update counter
 
         # Send the packet to server
         csp.send(conn, packet)
+        print("Sent " + counter + " to server")
+
+        # Increment counter
+        counter = chr(ord(counter) + 1)  # Update counter
 
         csp.close(conn)
 
