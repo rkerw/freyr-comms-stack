@@ -16,6 +16,31 @@
 
 LOG_MODULE_REGISTER(server);
 
+static void handle_connection(csp_conn_t *conn) {
+    int is_rdp = (csp_conn_flags(conn) & CSP_FRDP) != 0;
+    int require_rdp = csp_conn_dport(conn) != CSP_PING;
+    if (is_rdp != require_rdp) {
+        csp_close(conn);
+        return;
+    }
+
+    csp_packet_t *packet;
+    while ((packet = csp_read(conn, 100)) != NULL) {
+        switch (csp_conn_dport(conn)) {
+            case MY_SERVER_PORT:
+                LOG_INF("%.*s", packet->length, (char *)packet->data);
+                LOG_HEXDUMP_INF(packet->data, packet->length, "Payload bytes:");
+                csp_buffer_free(packet);
+                break;
+            default:
+                csp_service_handler(packet);
+                break;
+        }
+    }
+    LOG_INF("No more packets received.");
+
+    csp_close(conn);
+}
 
 void server_task(void * p1, void * p2, void * p3) {
     ARG_UNUSED(p1);
@@ -61,47 +86,41 @@ void server_task(void * p1, void * p2, void * p3) {
 
 
 
-    /* Create socket with no specific socket options, e.g. accepts CRC32, HMAC, etc. if enabled during compilation */
-    csp_socket_t sock = {0};
+    csp_socket_t ping_sock = {0};
+    error = csp_bind(&ping_sock, CSP_PING);
+    if (error != CSP_ERR_NONE) {
+        LOG_INF("Failed to bind ping socket, error: %d", error);
+        exit(1);
+    }
+    error = csp_listen(&ping_sock, 10);
+    if (error != CSP_ERR_NONE) {
+        LOG_INF("Failed to listen on ping socket, error: %d", error);
+        exit(1);
+    }
 
-    /* Bind socket to all ports, e.g. all incoming connections will be handled here */
-    csp_bind(&sock, CSP_ANY);
-
-    /* Create a backlog of 10 connections, i.e. up to 10 new connections can be queued */
-    csp_listen(&sock, 10);
-
-
+    csp_socket_t rdp_sock = {0};
+    rdp_sock.opts = CSP_SO_RDPREQ;
+    error = csp_bind(&rdp_sock, CSP_ANY);
+    if (error != CSP_ERR_NONE) {
+        LOG_INF("Failed to bind RDP socket, error: %d", error);
+        exit(1);
+    }
+    error = csp_listen(&rdp_sock, 10);
+    if (error != CSP_ERR_NONE) {
+        LOG_INF("Failed to listen on RDP socket, error: %d", error);
+        exit(1);
+    }
 
     /* Wait for connections and then process packets on the connection */
     while (1) {
-
-        /* Wait for a new connection, 10000 mS timeout */
-        csp_conn_t *conn;
-        if ((conn = csp_accept(&sock, 10000)) == NULL) {
-            /* timeout */
-            continue;
+        csp_conn_t *conn = csp_accept(&ping_sock, 20);
+        if (conn != NULL) {
+            handle_connection(conn);
         }
 
-        /* Read packets on connection, timeout is 100 mS */
-        csp_packet_t *packet;
-        while ((packet = csp_read(conn, 100)) != NULL) {
-            switch (csp_conn_dport(conn)) {
-                case MY_SERVER_PORT:
-                    LOG_INF("%.*s", packet->length, (char *)packet->data);  // If dealing with text data
-                    LOG_HEXDUMP_INF(packet->data, packet->length, "Payload bytes:");  // If dealing with raw byte payload
-                    csp_buffer_free(packet);
-                    break;
-                default:
-                    /* This example exposes management services; see doc/security.md. */
-                    csp_service_handler(packet);  // handles ping
-                    break;
-            }
+        conn = csp_accept(&rdp_sock, 20);
+        if (conn != NULL) {
+            handle_connection(conn);
         }
-        LOG_INF("No more packets received.");
-
-        /* Close current connection */
-        csp_close(conn);
-
     }
-
 }
