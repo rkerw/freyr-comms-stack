@@ -2,10 +2,10 @@
 
 / {
 	aliases {
-		usart0rowan = &usart0;
-		usart1rowan = &usart1;
-		uart2chirag = &uart2;
-		uart4chirag = &uart4;
+		usart0 = &usart0;
+		usart1 = &usart1;
+		uart2 = &uart2;
+		uart4 = &uart4;
 	};
 };
 
@@ -18,14 +18,14 @@
 		};
 	};
 
-	usart0_rowan: usart0_rowan {
+	usart0_default: usart0_default {
 		group1 {
 			pinmux = <PB0C_USART0_RXD>,
 					 <PB1C_USART0_TXD>;
 		};
 	};
 
-	usart1_rowan: usart1_rowan {
+	usart1_default: usart1_default {
 		group1 {
 			pinmux = <PA21A_USART1_RXD>,
 					 <PB4D_USART1_TXD>;
@@ -35,14 +35,14 @@
 	uart4_default: uart4_default {
 		group1 {
 			pinmux = <PD19C_UART4_TXD>,
-					<PD18C_UART4_RXD>;
+					 <PD18C_UART4_RXD>;
 		};
 	};
 };
 
 &uart2 {
 	status = "okay";
-	current-speed = <115200>;
+	current-speed = <9600>;
 
 	pinctrl-0 = <&uart2_default>;
 	pinctrl-names = "default";
@@ -50,7 +50,7 @@
 
 &uart4 {
 	status = "okay";
-	current-speed = <115200>;
+	current-speed = <9600>;
 
 	pinctrl-0 = <&uart4_default>;
 	pinctrl-names = "default";
@@ -58,17 +58,17 @@
 
 &usart0 {
 	status = "okay";
-	current-speed = <115200>;
+	current-speed = <9600>;
 
-	pinctrl-0 = <&usart0_rowan>;
+	pinctrl-0 = <&usart0_default>;
 	pinctrl-names = "default";
 };
 
 &usart1 {
 	status = "okay";
-	current-speed = <115200>;
+	current-speed = <9600>;
 
-	pinctrl-0 = <&usart1_rowan>;
+	pinctrl-0 = <&usart1_default>;
 	pinctrl-names = "default";
 };
 

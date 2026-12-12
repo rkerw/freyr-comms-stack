@@ -25,24 +25,40 @@ void server_task(void * p1, void * p2, void * p3) {
     LOG_INF("Server task started");
 
     // Add interface
-    const char * kiss_device = DEVICE_DT_NAME(DT_ALIAS(usart0rowan));
+    const char * kiss_device = DEVICE_DT_NAME(DT_ALIAS(uart2));
 
     csp_iface_t * server_iface = NULL;
     csp_usart_conf_t conf = {
         .device = kiss_device,
-        .baudrate = 115200,
+        .baudrate = 9600,
         .databits = 8,
         .stopbits = 1,
         .paritysetting = 0,
     };
     int error = csp_usart_open_and_add_kiss_interface(&conf, "UART_SERVER", MY_SERVER_ADDRESS, &server_iface);
     if (error != CSP_ERR_NONE || server_iface == NULL) {
-        LOG_ERR("Failed to add KISS interface [%s], error: %d", kiss_device, error);
-        return;
+        LOG_INF("Failed to add KISS interface [%s], error: %d\n", kiss_device, error);
+        exit(1);
     }
-    server_iface->is_default = 1;
 
     LOG_INF("Interface registered: %s, address: %u", server_iface->name, server_iface->addr);
+
+
+    // Print the list of interfaces (should see server_iface)
+    csp_iflist_print();
+
+    // address, netmask, iface, via
+    int rtable_error = csp_rtable_set(MY_CLIENT_ADDRESS, -1, server_iface, CSP_NO_VIA_ADDRESS);
+    if (rtable_error != CSP_ERR_NONE) {
+        LOG_INF("Failed to add rtable entry, error: %d\n", rtable_error);
+        exit(1);
+    }
+
+    LOG_INF("Route set in rtable");
+
+    // Print routing table
+    csp_rtable_print();
+
 
 
     /* Create socket with no specific socket options, e.g. accepts CRC32, HMAC, etc. if enabled during compilation */
@@ -53,55 +69,35 @@ void server_task(void * p1, void * p2, void * p3) {
 
     /* Create a backlog of 10 connections, i.e. up to 10 new connections can be queued */
     csp_listen(&sock, 10);
-    LOG_INF("CSP server listening on all ports at address %u via %s",
-            (unsigned int)server_iface->addr, server_iface->name);
+
+
 
     /* Wait for connections and then process packets on the connection */
     while (1) {
 
-        k_sleep(K_USEC(10000));
-
         /* Wait for a new connection, 10000 mS timeout */
         csp_conn_t *conn;
         if ((conn = csp_accept(&sock, 10000)) == NULL) {
-            LOG_INF("No CSP connection accepted (accept timed out)");
+            /* timeout */
             continue;
         }
 
-        LOG_INF("Accepted CSP connection: src=%u sport=%u dport=%u",
-                (unsigned int)csp_conn_src(conn),
-                (unsigned int)csp_conn_sport(conn),
-                (unsigned int)csp_conn_dport(conn));
-
-        /* Read packets on connection, timeout is 250 ms */
+        /* Read packets on connection, timeout is 100 mS */
         csp_packet_t *packet;
-        while ((packet = csp_read(conn, 250)) != NULL) {
+        while ((packet = csp_read(conn, 100)) != NULL) {
             switch (csp_conn_dport(conn)) {
                 case MY_SERVER_PORT:
-                    /* Process packet here */
-                    LOG_INF("Packet received on MY_SERVER_PORT: %s", (char *) packet->data);
+                    LOG_INF("%.*s", packet->length, (char *)packet->data);  // If dealing with text data
+                    LOG_HEXDUMP_INF(packet->data, packet->length, "Payload bytes:");  // If dealing with raw byte payload
                     csp_buffer_free(packet);
-                    ++server_received;
                     break;
-
-                case CSP_PING:
-                    LOG_INF("CSP PING received: src=%u sport=%u",
-                            (unsigned int)csp_conn_src(conn),
-                            (unsigned int)csp_conn_sport(conn));
-                    csp_service_handler(packet);
-                    LOG_INF("CSP PING passed to service handler");
-                    break;
-
                 default:
                     /* This example exposes management services; see doc/security.md. */
-                    LOG_INF("Handling CSP service packet: src=%u sport=%u dport=%u",
-                            (unsigned int)csp_conn_src(conn),
-                            (unsigned int)csp_conn_sport(conn),
-                            (unsigned int)csp_conn_dport(conn));
-                    csp_service_handler(packet);
+                    csp_service_handler(packet);  // handles ping
                     break;
             }
         }
+        LOG_INF("No more packets received.");
 
         /* Close current connection */
         csp_close(conn);

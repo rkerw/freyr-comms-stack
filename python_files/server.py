@@ -7,16 +7,16 @@ import time
 
 
 MY_SERVER_PORT = 10
-MY_SERVER_ADDRESS = 1
-MY_CLIENT_ADDRESS = 2
+MY_SERVER_ADDRESS = 2
+MY_CLIENT_ADDRESS = 3
 
 
 def server_task():
     print("Server task started")
 
-    # Add interface
-    # Arg order: device, addr, baudrate, mtu, if_name
-    error = csp.kiss_init('/dev/ttyUSB0', MY_SERVER_ADDRESS, 115200, 512, "kiss_device")
+    # Add interface: device, addr, baudrate, mtu, if_name
+    # Follow guide to find which device to bind to
+    error = csp.kiss_init('/dev/ttyUSB0', MY_SERVER_ADDRESS, 9600, 512, "kiss_device")
     if not error:
         print("KISS interface initialized")
     else:
@@ -26,7 +26,7 @@ def server_task():
     # Print the list of interfaces (should see kiss_device)
     csp.print_interfaces()
 
-    # Set route to server via interface (node, mask, interface_name, via)
+    # Set route to server through interface (node, mask (-1 for max), interface_name, via)
     csp.rtable_set(MY_CLIENT_ADDRESS, -1, "kiss_device", csp.CSP_NO_VIA_ADDRESS)
     # Print routing table
     csp.print_routes()
@@ -40,7 +40,7 @@ def server_task():
 
     # Bind socket all ports
     try:
-        csp.bind(sock, MY_SERVER_PORT)
+        csp.bind(sock, csp.CSP_ANY)
     except csp.Error as e:
         print(e)
         return
@@ -48,12 +48,12 @@ def server_task():
     # Create a backlog of 10 connections
     csp.listen(sock, 10)
 
+    time.sleep(5)
+
     # Wait for connections and then process packets on the connection
     while True:
 
-        time.sleep(5)
-
-        conn = csp.accept(sock, 1000)
+        conn = csp.accept(sock, 10000)  # 10 second timeout
         if not conn:
             print("Failed to accept connection in time")
             continue
@@ -63,21 +63,34 @@ def server_task():
         packet = csp.read(conn, 100)
         while packet:
             match csp.conn_dport(conn):
-                case p if p ==MY_SERVER_PORT:
+                case p if p == MY_SERVER_PORT:
                     print("Received packet on server port")
-                    print(csp.packet_get_data(packet).decode('utf-8'))
+                    try:
+                        print(csp.packet_get_data(packet).decode('utf-8'))
+                    except Exception as e:
+                        print(f"Error decoding packet data: {e}")
                 case _:
-                    print("Received packet on unknown port")
-                    csp.service_handler(packet)
-                    print(csp.packet_get_data(packet).decode('utf-8'))
+                    # Ping and others are received here
+                    csp.service_handler(conn, packet)
+                    pass
             packet = csp.read(conn, 100)
             if not packet:
                 print("No more packets to read from connection")
 
-        # Close the connection
-        csp.close(conn) 
+#########
+        #data = ("HAHAWHYYOUWANNATAKEMYSHINEFROMMEWHYYOUWANNATAKEMYLIFEFROMME").encode('utf-8')
+        #packet = csp.buffer_get(len(data))
+        #if not packet:
+        #    print("Failed to get buffer")
+        #    csp.close(conn)
+        #    continue
+        #csp.packet_set_data(packet, data)  # Packet length is set internally
+        #print(csp.packet_get_data(packet).hex())
+        #csp.send(conn, packet)
+########
 
-        time.sleep(2)
+        # Close the connection
+        csp.close(conn)
 
 
 def main():

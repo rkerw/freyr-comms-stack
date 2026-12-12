@@ -21,4 +21,4 @@ next week:
 - this is to debug uart
 
 future:
-- once running on 2 sams and interfaces debugged, work on getting samv71 to work with PC
+- once running on 2 sams and interfaces debugged, work on getting samv71 to work with PC DONE

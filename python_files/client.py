@@ -1,14 +1,14 @@
 # Rewriting of the libCSP GS client code in Python
 
-import time
-
 import libcsp_py3 as csp
 import threading
+import time
+
 
 
 MY_SERVER_PORT = 10
-MY_SERVER_ADDRESS = 1
-MY_CLIENT_ADDRESS = 2
+MY_SERVER_ADDRESS = 2
+MY_CLIENT_ADDRESS = 3
 
 
 def client_task():
@@ -17,20 +17,18 @@ def client_task():
 
     # Add interface
     # Arg order: device, addr, baudrate, mtu, if_name
-    error = csp.kiss_init('/dev/ttyUSB0', MY_CLIENT_ADDRESS, 115200, 512, "kiss_device")
+    error = csp.kiss_init('/dev/ttyUSB0', MY_CLIENT_ADDRESS, 9600, 512, "kiss_device")
     if not error:
         print("KISS interface initialized")
     else:
         print("Failed to initialize KISS interface")
         return
 
-
     # Print the list of interfaces (should see kiss_device)
     csp.print_interfaces()
 
     # Set route to server via interface (node, mask, interface_name, via)
-    csp.rtable_set(MY_SERVER_ADDRESS, 0, "kiss_device", csp.CSP_NO_VIA_ADDRESS)
-
+    csp.rtable_set(MY_SERVER_ADDRESS, -1, "kiss_device", csp.CSP_NO_VIA_ADDRESS)
     # Print routing table
     csp.print_routes()
 
@@ -41,19 +39,17 @@ def client_task():
     # Wait for connections and then process packets on the connection
     while True:
 
-        time.sleep(2)
-
-        # Ping the server (node, timeout, size, conn_options)
-        # try:
-        #     result = csp.ping(MY_SERVER_ADDRESS, 1000, 100, csp.CSP_O_NONE)
-        #     if result:
-        #         print(result)
-        # except csp.Error as e:
-        #     print(e)
-        #     pass
+        #Ping the server (node, timeout, size, conn_options)
+        try:
+            result = csp.ping(MY_SERVER_ADDRESS, 1000, 100, csp.CSP_O_NONE)
+            if result:
+                print("Ping result: " + str(result) + " ms")
+        except csp.Error as e:
+            print(e)
+            pass
 
         # Establish connection to server (prio, dest, dport, timeout, opts)
-        conn = csp.connect(csp.CSP_PRIO_NORM, MY_SERVER_ADDRESS, MY_SERVER_PORT, 1000, csp.CSP_O_NONE)
+        conn = csp.connect(csp.CSP_PRIO_NORM, MY_SERVER_ADDRESS, MY_SERVER_PORT, 10000, csp.CSP_O_NONE)
         if not conn:
             print("Failed to connect to server")
             continue
@@ -78,12 +74,14 @@ def client_task():
 
         csp.close(conn)
 
+        time.sleep(3)
+
 
 def main():
 
     csp.init(  # Takes 3 args
-        "python-client",  # hostname
-        "model",          # model
+        "python-server",  # hostname
+        "WSL",          # model
         "1.0"           # revision
     )
     print("libCSP initialized")

@@ -25,12 +25,12 @@ void client_task(void * p1, void * p2, void * p3) {
     LOG_INF("Client task started");
 
     // Add interface
-    const char * kiss_device = DEVICE_DT_NAME(DT_ALIAS(usart0rowan));
+    const char * kiss_device = DEVICE_DT_NAME(DT_ALIAS(uart2));
 
     csp_iface_t * client_iface = NULL;
     csp_usart_conf_t conf = {
         .device = kiss_device,
-        .baudrate = 115200,
+        .baudrate = 9600,
         .databits = 8,
         .stopbits = 1,
         .paritysetting = 0,
@@ -38,17 +38,27 @@ void client_task(void * p1, void * p2, void * p3) {
     int error = csp_usart_open_and_add_kiss_interface(&conf, "UART_CLIENT", MY_CLIENT_ADDRESS, &client_iface);
     if (error != CSP_ERR_NONE || client_iface == NULL) {
         LOG_INF("Failed to add KISS interface [%s], error: %d\n", kiss_device, error);
-        //exit(1);
+        exit(1);
     }
-    client_iface->is_default = 1;
 
     LOG_INF("Interface registered: %s, address: %u", client_iface->name, client_iface->addr);
+
+    csp_iflist_print();
+
+    // address, netmask, iface, via
+    int rtable_error = csp_rtable_set(MY_SERVER_ADDRESS, -1, client_iface, CSP_NO_VIA_ADDRESS);
+    if (rtable_error != CSP_ERR_NONE) {
+        LOG_INF("Failed to add rtable entry, error: %d\n", rtable_error);
+        exit(1);
+    }
+
+    LOG_INF("Route set in rtable");
+
+    csp_rtable_print();
 
     unsigned int count = 'A';  // Counts up using ascii characters
 
     while (1) {
-
-        k_sleep(K_USEC(2000000));
 
         /* Send ping to server, timeout 1000 mS, ping size 100 bytes */
         int result = csp_ping(MY_SERVER_ADDRESS, 10000, 100, CSP_O_NONE);
@@ -66,25 +76,41 @@ void client_task(void * p1, void * p2, void * p3) {
         }
 
         /* 2. Get packet buffer for message/data */
-        csp_packet_t * packet = csp_buffer_get(0);
+        csp_packet_t * packet = csp_buffer_get(100);
         if (packet == NULL) {
             LOG_INF("Failed to get buffer");
             csp_close(conn);
-            continue;
         }
 
         /* 3. Copy data to packet */
         memcpy(packet->data, "Hello world ", 12);
         memcpy(packet->data + 12, &count, 1);
         memset(packet->data + 13, 0, 1);
+
+        LOG_INF("Sent %c to server", count);
+
         count++;
 
+        //memcpy(packet->data, "A", 1);
+        //memset(packet->data + 1, 0, 1);
+
         /* 4. Set packet length */
-        packet->length = (strlen((char *) packet->data) + 1); /* include the 0 termination */
+        packet->length = (strlen((char *) packet->data)); /* include the 0 termination */
 
         /* 5. Send packet */
-        LOG_INF("Message sent: %s", (char *)packet->data);
         csp_send(conn, packet);
+
+        csp_packet_t *packet_recv;
+        packet_recv = csp_read(conn, 5000);
+        if (packet_recv != NULL) {
+            LOG_INF("Packet received on MY_CLIENT_PORT: %s", (char *) packet_recv->data);
+            csp_buffer_free(packet_recv);
+        } else {
+            LOG_INF("nope, nothing");
+        }
+
+
+        csp_iflist_print();  // Shows "frame" counter going up if CRC error
 
         /* 6. Close connection */
         csp_close(conn);
