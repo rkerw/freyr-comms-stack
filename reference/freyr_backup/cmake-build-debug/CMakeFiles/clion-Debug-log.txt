@@ -1,0 +1,18 @@
+"C:\Program Files\JetBrains\CLion 2024.1.4\bin\cmake\win\x64\bin\cmake.exe" -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_MAKE_PROGRAM=C:/Program Files/JetBrains/CLion 2024.1.4/bin/ninja/win/x64/ninja.exe" -G Ninja -S C:\Users\rowan\Documents\Projects\Space\zephyrlibcsp\freyr -B C:\Users\rowan\Documents\Projects\Space\zephyrlibcsp\freyr\cmake-build-debug
+Loading Zephyr default modules (Zephyr base (cached)).
+-- Application: C:/Users/rowan/Documents/Projects/Space/zephyrlibcsp/freyr
+-- CMake version: 3.28.1
+-- Cache files will be written to: C:/Users/rowan/Documents/Projects/Space/zephyrlibcsp/zephyr/.cache
+-- Zephyr version: 4.4.99 (C:/Users/rowan/Documents/Projects/Space/zephyrlibcsp/zephyr)
+CMake Error at C:/Users/rowan/Documents/Projects/Space/zephyrlibcsp/zephyr/cmake/modules/extensions.cmake:4424 (message):
+  BOARD is not being defined on the CMake command-line, in the environment or
+  by the app.
+Call Stack (most recent call first):
+  C:/Users/rowan/Documents/Projects/Space/zephyrlibcsp/zephyr/cmake/modules/boards.cmake:84 (zephyr_check_cache)
+  C:/Users/rowan/Documents/Projects/Space/zephyrlibcsp/zephyr/cmake/modules/zephyr_default.cmake:115 (include)
+  C:/Users/rowan/Documents/Projects/Space/zephyrlibcsp/zephyr/share/zephyr-package/cmake/ZephyrConfig.cmake:57 (include)
+  C:/Users/rowan/Documents/Projects/Space/zephyrlibcsp/zephyr/share/zephyr-package/cmake/ZephyrConfig.cmake:88 (include_boilerplate)
+  CMakeLists.txt:4 (find_package)
+
+
+-- Configuring incomplete, errors occurred!
