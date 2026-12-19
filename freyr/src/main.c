@@ -13,7 +13,6 @@
 #include <zephyr/sys/printk.h>
 
 #include "main.h"
-#include "client.h"
 #include "server.h"
 
 
@@ -52,10 +51,6 @@ K_THREAD_DEFINE(p_server_thread, 2048,
 				server_task, NULL, NULL, NULL,
 				0, 0, K_TICKS_FOREVER);
 
-K_THREAD_DEFINE(p_client_thread, 2048,
-				client_task, NULL, NULL, NULL,
-				0, 0, K_TICKS_FOREVER);
-
 K_THREAD_DEFINE(p_router_thread, 2048,
 				router_task, NULL, NULL, NULL,
 				0, 0, K_TICKS_FOREVER);
@@ -76,9 +71,6 @@ int main(int argc, char * argv[]) {
 
     /* Start server thread */
 	k_thread_start(p_server_thread);
-
-    /* Start client thread */
-	//k_thread_start(p_client_thread);
 
     return 0;
 }
