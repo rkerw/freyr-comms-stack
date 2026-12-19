@@ -7,10 +7,14 @@ project(COMMS)
 
 target_sources(app
         PRIVATE FILE_SET HEADERS BASE_DIRS include FILES
-        include/main.h
-        include/server.h
+        include/freyr_libcsp.h
 
         PRIVATE
-        src/server.c
+        src/api/freyr_libcsp.c
+        src/csp/runtime.c
+        src/link/uart_kiss.c
         src/main.c
+        src/server/server.c
 )
+
+target_include_directories(app PRIVATE src)
