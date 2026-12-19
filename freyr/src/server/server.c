@@ -2,8 +2,12 @@
 
 #include <csp/csp.h>
 
+#include <stdbool.h>
+#include <string.h>
+
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/printk.h>
 
 #include "server.h"
 
@@ -11,6 +15,64 @@ LOG_MODULE_REGISTER(server);
 
 static csp_socket_t ping_sock;
 static csp_socket_t rdp_sock;
+
+typedef const char *(*server_command_handler_t)(const csp_packet_t *packet);
+
+typedef struct {
+    const char *request;
+    server_command_handler_t handler;
+    bool prefix_match;
+} server_command_t;
+
+static const char *get_telemetry(const csp_packet_t *packet) {
+    ARG_UNUSED(packet);
+    return "TELEMETRY";
+}
+
+static const char *get_payload(const csp_packet_t *packet) {
+    ARG_UNUSED(packet);
+    return "PAYLOAD";
+}
+
+static const char *count_tle_bytes(const csp_packet_t *packet) {
+    static char response[3 * sizeof(unsigned int) + 1];
+    snprintk(response, sizeof(response), "%u", (unsigned int)packet->length);
+    return response;
+}
+
+static const server_command_t commands[] = {
+    {"GET_TELEMETRY", get_telemetry, false},
+    {"GET_PAYLOAD", get_payload, false},
+    {"TLE", count_tle_bytes, true},
+};
+
+static void send_response(csp_conn_t *conn, const char *response, size_t length) {
+    csp_packet_t *packet = csp_buffer_get(0);
+    if (packet == NULL) {
+        LOG_ERR("Failed to allocate response packet");
+        return;
+    }
+
+    memcpy(packet->data, response, length);
+    packet->length = length;
+    LOG_INF("Sending response: %.*s", (int)length, response);
+    csp_send(conn, packet);
+}
+
+static void handle_command(csp_conn_t *conn, const csp_packet_t *packet) {
+    for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
+        size_t request_length = strlen(commands[i].request);
+        bool request_matches = commands[i].prefix_match
+                                   ? packet->length >= request_length
+                                   : packet->length == request_length;
+        if (request_matches &&
+            memcmp(packet->data, commands[i].request, request_length) == 0) {
+            const char *response = commands[i].handler(packet);
+            send_response(conn, response, strlen(response));
+            return;
+        }
+    }
+}
 
 static void handle_connection(csp_conn_t *conn) {
     int is_rdp = (csp_conn_flags(conn) & CSP_FRDP) != 0;
@@ -26,6 +88,7 @@ static void handle_connection(csp_conn_t *conn) {
             case MY_SERVER_PORT:
                 LOG_INF("%.*s", packet->length, (char *)packet->data);
                 LOG_HEXDUMP_INF(packet->data, packet->length, "Payload bytes:");
+                handle_command(conn, packet);
                 csp_buffer_free(packet);
                 break;
             default:
