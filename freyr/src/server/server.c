@@ -1,6 +1,7 @@
 #include <csp/csp.h>
 
 #include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
@@ -27,7 +28,21 @@ typedef struct {
 
 static const char *get_telemetry(const csp_packet_t *packet) {
     ARG_UNUSED(packet);
-    return "TELEMETRY";
+
+    static char response[2049];
+    static bool seeded;
+
+    if (!seeded) {
+        srand((unsigned int)k_cycle_get_32());
+        seeded = true;
+    }
+
+    for (size_t i = 0; i < sizeof(response) - 1; i++) {
+        response[i] = (char)(' ' + rand() % ('~' - ' ' + 1));
+    }
+    response[sizeof(response) - 1] = '\0';
+
+    return response;
 }
 
 static const char *get_payload(const csp_packet_t *packet) {
@@ -48,16 +63,13 @@ static const server_command_t commands[] = {
 };
 
 static void send_response(csp_conn_t *conn, const char *response, size_t length) {
-    csp_packet_t *packet = csp_buffer_get(0);
-    if (packet == NULL) {
-        LOG_ERR("Failed to allocate response packet");
+    int error = csp_sfp_send(conn, response, length, 240, 1000);
+    if (error != CSP_ERR_NONE) {
+        LOG_ERR("Failed to send SFP response, error: %d", error);
         return;
     }
 
-    memcpy(packet->data, response, length);
-    packet->length = length;
-    LOG_INF("Sending response: %.*s", (int)length, response);
-    csp_send(conn, packet);
+    LOG_INF("Sent SFP response: %u bytes", (unsigned int)length);
 }
 
 static void handle_command(csp_conn_t *conn, const csp_packet_t *packet) {

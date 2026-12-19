@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.20.0)
 
-include("../../settings.cmake")
+#TODO - uncomment in master branch
+#include("../../settings.cmake")
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(COMMS)
