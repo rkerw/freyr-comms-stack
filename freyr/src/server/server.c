@@ -1,5 +1,3 @@
-#include <csp/csp_debug.h>
-
 #include <csp/csp.h>
 
 #include <stdbool.h>
@@ -7,14 +5,17 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
-#include <zephyr/sys/printk.h>
 
 #include "server.h"
 
 LOG_MODULE_REGISTER(server);
 
-static csp_socket_t ping_sock;
-static csp_socket_t rdp_sock;
+/* Separate sockets keep the built-in CSP ping service isolated from
+ * application connections.  Sockets are initialized explicitly for clarity;
+ * libCSP expects them to remain valid for the lifetime of the server task.
+ */
+static csp_socket_t ping_socket = {0};
+static csp_socket_t rdp_socket = {0};
 
 typedef const char *(*server_command_handler_t)(const csp_packet_t *packet);
 
@@ -35,7 +36,7 @@ static const char *get_payload(const csp_packet_t *packet) {
 }
 
 static const char *count_tle_bytes(const csp_packet_t *packet) {
-    static char response[3 * sizeof(unsigned int) + 1];
+    static char response[16];
     snprintk(response, sizeof(response), "%u", (unsigned int)packet->length);
     return response;
 }
@@ -67,6 +68,9 @@ static void handle_command(csp_conn_t *conn, const csp_packet_t *packet) {
                                    : packet->length == request_length;
         if (request_matches &&
             memcmp(packet->data, commands[i].request, request_length) == 0) {
+            /* Handlers return a null-terminated string that can be sent without
+             * modifying or retaining the received packet.
+             */
             const char *response = commands[i].handler(packet);
             send_response(conn, response, strlen(response));
             return;
@@ -75,6 +79,9 @@ static void handle_command(csp_conn_t *conn, const csp_packet_t *packet) {
 }
 
 static void handle_connection(csp_conn_t *conn) {
+    /* Ping connections are non-RDP; application connections are expected to
+     * use RDP.  Close mismatches instead of dispatching packets incorrectly.
+     */
     int is_rdp = (csp_conn_flags(conn) & CSP_FRDP) != 0;
     int require_rdp = csp_conn_dport(conn) != CSP_PING;
     if (is_rdp != require_rdp) {
@@ -92,6 +99,7 @@ static void handle_connection(csp_conn_t *conn) {
                 csp_buffer_free(packet);
                 break;
             default:
+                /* Built-in ports such as ping are handled by libCSP. */
                 csp_service_handler(packet);
                 break;
         }
@@ -101,21 +109,23 @@ static void handle_connection(csp_conn_t *conn) {
     csp_close(conn);
 }
 
-static void server_task(void * p1, void * p2, void * p3) {
+static void server_task(void *p1, void *p2, void *p3) {
     ARG_UNUSED(p1);
     ARG_UNUSED(p2);
     ARG_UNUSED(p3);
 
     LOG_INF("Server task started");
 
-    /* Wait for connections and then process packets on the connection */
+    /* Poll both sockets: the ping socket handles CSP_PING and the RDP socket
+     * accepts application traffic bound to other destination ports.
+     */
     while (1) {
-        csp_conn_t *conn = csp_accept(&ping_sock, 20);
+        csp_conn_t *conn = csp_accept(&ping_socket, 20);
         if (conn != NULL) {
             handle_connection(conn);
         }
 
-        conn = csp_accept(&rdp_sock, 20);
+        conn = csp_accept(&rdp_socket, 20);
         if (conn != NULL) {
             handle_connection(conn);
         }
@@ -127,26 +137,26 @@ K_THREAD_DEFINE(p_server_thread, 2048,
                 0, 0, K_TICKS_FOREVER);
 
 int server_start(void) {
-    int error = csp_bind(&ping_sock, CSP_PING);
+    int error = csp_bind(&ping_socket, CSP_PING);
     if (error != CSP_ERR_NONE) {
         LOG_ERR("Failed to bind ping socket, error: %d", error);
         return error;
     }
 
-    error = csp_listen(&ping_sock, 10);
+    error = csp_listen(&ping_socket, 10);
     if (error != CSP_ERR_NONE) {
         LOG_ERR("Failed to listen on ping socket, error: %d", error);
         return error;
     }
 
-    rdp_sock.opts = CSP_SO_RDPREQ;
-    error = csp_bind(&rdp_sock, CSP_ANY);
+    rdp_socket.opts = CSP_SO_RDPREQ;
+    error = csp_bind(&rdp_socket, CSP_ANY);
     if (error != CSP_ERR_NONE) {
         LOG_ERR("Failed to bind RDP socket, error: %d", error);
         return error;
     }
 
-    error = csp_listen(&rdp_sock, 10);
+    error = csp_listen(&rdp_socket, 10);
     if (error != CSP_ERR_NONE) {
         LOG_ERR("Failed to listen on RDP socket, error: %d", error);
         return error;
